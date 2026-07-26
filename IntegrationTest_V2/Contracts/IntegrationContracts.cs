@@ -56,3 +56,77 @@ public sealed record SenderScenarioCompletedMessage(
     bool IsSuccess,
     IReadOnlyList<RequestObservation> Observations,
     string? Error);
+
+public sealed record TestMessage(
+    Guid RunId,
+    string ScenarioName,
+    int Sequence);
+
+public sealed record TestMessage10(
+    Guid RunId,
+    string ScenarioName,
+    int Sequence);
+
+public sealed record TestMessage100(
+    Guid RunId,
+    string ScenarioName,
+    int Sequence);
+
+public sealed record TestMessage50Paused(
+    Guid RunId,
+    string ScenarioName,
+    int Sequence);
+
+public sealed record TestConsumerErrorMessage(
+    Guid RunId,
+    string ScenarioName,
+    int Sequence);
+
+public sealed record TestEvent(
+    Guid RunId,
+    string ScenarioName,
+    int Sequence,
+    string? TargetReceiverId = null);
+
+public sealed record TestEvent50(
+    Guid RunId,
+    string ScenarioName,
+    int Sequence,
+    string? TargetReceiverId = null);
+
+public sealed record TestEvent100(
+    Guid RunId,
+    string ScenarioName,
+    int Sequence,
+    string? TargetReceiverId = null);
+
+public sealed record TestEvent50Paused(
+    Guid RunId,
+    string ScenarioName,
+    int Sequence,
+    string? TargetReceiverId = null);
+
+public sealed record HandlerObservationMessage(
+    Guid RunId,
+    string ScenarioName,
+    string Kind,
+    string ReceiverId,
+    int Sequence,
+    bool IsSuccess,
+    string? Details);
+
+public sealed record CleanUpTransportMessage(Guid Id);
+
+public sealed record CleanUpTransportEvent(Guid Id);
+
+public sealed record CleanUpTransportRequest(Guid Id);
+
+public sealed record CleanUpTransportResponse(Guid Id, string Status);
+
+public sealed record FullCleanUpTransportMessage(Guid Id);
+
+public sealed record FullCleanUpTransportEvent(Guid Id);
+
+public sealed record FullCleanUpTransportRequest(Guid Id);
+
+public sealed record FullCleanUpTransportResponse(Guid Id, string Status);

@@ -14,6 +14,8 @@ builder.Services.AddSingleton<IssueLog>();
 builder.Services.AddSingleton<SuiteState>();
 builder.Services.AddSingleton<Dashboard>();
 builder.Services.AddSingleton<SenderResultInbox>();
+builder.Services.AddSingleton<HandlerObservationInbox>();
+builder.Services.AddSingleton<ITransportAdministration, TransportAdministration>();
 builder.Services.AddHostedService<IntegrationSuiteWorker>();
 builder.Services.AddIntegrationTestV2Messaging(
     builder.Configuration,

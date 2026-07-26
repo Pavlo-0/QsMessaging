@@ -8,11 +8,40 @@
   "MultiProjectConfigurations": {
     "IntegrationTest_V2.RabbitMq": {
       "Projects": {
-        "IntegrationTestV2.Runner": {},
-        "IntegrationTestV2.Sender01": {},
-        "IntegrationTestV2.Sender02": {},
-        "IntegrationTestV2.Receiver01": {},
-        "IntegrationTestV2.Receiver02": {}
+        "IntegrationTestV2.Runner": {
+          "CommandLineArguments": "QsMessaging:Transport=RabbitMq"
+        },
+        "IntegrationTestV2.Sender01": {
+          "CommandLineArguments": "QsMessaging:Transport=RabbitMq"
+        },
+        "IntegrationTestV2.Sender02": {
+          "CommandLineArguments": "QsMessaging:Transport=RabbitMq"
+        },
+        "IntegrationTestV2.Receiver01": {
+          "CommandLineArguments": "QsMessaging:Transport=RabbitMq"
+        },
+        "IntegrationTestV2.Receiver02": {
+          "CommandLineArguments": "QsMessaging:Transport=RabbitMq"
+        }
+      }
+    },
+    "IntegrationTest_V2.AzureServiceBus": {
+      "Projects": {
+        "IntegrationTestV2.Runner": {
+          "CommandLineArguments": "QsMessaging:Transport=AzureServiceBus"
+        },
+        "IntegrationTestV2.Sender01": {
+          "CommandLineArguments": "QsMessaging:Transport=AzureServiceBus"
+        },
+        "IntegrationTestV2.Sender02": {
+          "CommandLineArguments": "QsMessaging:Transport=AzureServiceBus"
+        },
+        "IntegrationTestV2.Receiver01": {
+          "CommandLineArguments": "QsMessaging:Transport=AzureServiceBus"
+        },
+        "IntegrationTestV2.Receiver02": {
+          "CommandLineArguments": "QsMessaging:Transport=AzureServiceBus"
+        }
       }
     }
   }

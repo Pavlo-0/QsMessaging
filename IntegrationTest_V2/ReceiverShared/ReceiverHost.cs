@@ -13,6 +13,7 @@ public static class ReceiverHost
         var builder = Host.CreateApplicationBuilder(args);
 
         builder.Services.AddSingleton(new ServiceIdentity(receiverId, "receiver"));
+        builder.Services.AddSingleton<HandlerObservationPublisher>();
         builder.Services.AddHostedService<ServiceHeartbeatWorker>();
         builder.Services.AddIntegrationTestV2Messaging(
             builder.Configuration,

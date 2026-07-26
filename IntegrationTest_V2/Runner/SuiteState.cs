@@ -28,11 +28,22 @@ public sealed class SuiteState
     private static readonly string[] ScenarioNames =
     [
         "Agents ready: 2 senders + 2 receivers",
+        "Message: one durable message",
+        "Message: 10 durable messages",
+        "Message: 100 concurrent durable messages",
+        "Message: 50 durable messages with receiver reconnect",
+        "Message: consumer error and failed-message wrapper",
+        "Event: one live event",
+        "Event: 50 live events",
+        "Event: 100 broadcast live events",
+        "Event: 50 live events with receiver reconnect",
         "Ordinary request-response: runner -> receiver",
         "Ordinary request-response: sender-01 sequential",
         "Ordinary request-response: sender-01 concurrent",
         "Scale-out request-response: 2 senders -> 2 receivers",
-        "Mixed request-response: runner + 2 senders -> 2 receivers"
+        "Mixed request-response: runner + 2 senders -> 2 receivers",
+        "Cleanup: CleanUpTransportation",
+        "Cleanup: FullCleanUpTransportation"
     ];
 
     private readonly object _sync = new();

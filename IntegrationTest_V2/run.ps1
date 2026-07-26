@@ -1,5 +1,8 @@
 [CmdletBinding()]
 param(
+    [ValidateSet("RabbitMq", "AzureServiceBus")]
+    [string]$Transport = "RabbitMq",
+
     [switch]$NoBuild
 )
 
@@ -37,15 +40,15 @@ try {
         $errorLog = Join-Path $logs "$stamp-$agentName.err.log"
         $agentProcesses += Start-Process `
             -FilePath "dotnet" `
-            -ArgumentList @("run", "--project", $agent, "--no-build") `
+            -ArgumentList @("run", "--project", $agent, "--no-build", "--", "QsMessaging:Transport=$Transport") `
             -RedirectStandardOutput $outputLog `
             -RedirectStandardError $errorLog `
             -WindowStyle Hidden `
             -PassThru
     }
 
-    Write-Host "Starting runner. Agent logs: $logs" -ForegroundColor Cyan
-    & dotnet run --project ".\Runner\IntegrationTestV2.Runner.csproj" --no-build -- "Runner:ExitAfterRun=true" "Runner:LogDirectory=..\logs"
+    Write-Host "Starting runner for $Transport. Agent logs: $logs" -ForegroundColor Cyan
+    & dotnet run --project ".\Runner\IntegrationTestV2.Runner.csproj" --no-build -- "QsMessaging:Transport=$Transport" "Runner:ExitAfterRun=true" "Runner:LogDirectory=..\logs"
     exit $LASTEXITCODE
 }
 finally {

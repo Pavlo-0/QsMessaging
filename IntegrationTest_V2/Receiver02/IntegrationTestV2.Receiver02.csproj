@@ -18,6 +18,8 @@
   <ItemGroup>
     <Compile Include="..\ReceiverShared\ReceiverHost.cs" Link="ReceiverShared\ReceiverHost.cs" />
     <Compile Include="..\ReceiverShared\ScaleRequestHandler.cs" Link="ReceiverShared\ScaleRequestHandler.cs" />
+    <Compile Include="..\ReceiverShared\MessageEventHandlers.cs" Link="ReceiverShared\MessageEventHandlers.cs" />
+    <Compile Include="..\ReceiverShared\CleanupHandlers.cs" Link="ReceiverShared\CleanupHandlers.cs" />
   </ItemGroup>
 
 </Project>

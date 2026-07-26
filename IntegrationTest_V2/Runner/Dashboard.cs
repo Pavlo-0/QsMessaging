@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Configuration;
+
 namespace IntegrationTestV2.Runner;
 
-public sealed class Dashboard(SuiteState state, IssueLog issueLog)
+public sealed class Dashboard(SuiteState state, IssueLog issueLog, IConfiguration configuration)
 {
     private static readonly TimeSpan ServiceHeartbeatMaxAge = TimeSpan.FromSeconds(5);
     private readonly object _sync = new();
@@ -17,7 +19,7 @@ public sealed class Dashboard(SuiteState state, IssueLog issueLog)
             }
 
             Console.WriteLine("==============================================================");
-            Console.WriteLine(" QsMessaging IntegrationTest_V2 | RabbitMQ request-response");
+            Console.WriteLine($" QsMessaging IntegrationTest_V2 | {configuration["QsMessaging:Transport"] ?? "RabbitMq"}");
             Console.WriteLine("==============================================================");
             Console.WriteLine($" Updated: {DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz}");
             Console.WriteLine($" Issues : {issueLog.FilePath}");
