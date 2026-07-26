@@ -1,6 +1,6 @@
 # IntegrationTest_V2
 
-Integration suite for `QsMessaging`. It runs message, event, request-response, horizontal scale-out, consumer-error, and cleanup scenarios with:
+Integration suite for `QsMessaging`. It runs message, event, scheduled delivery, request-response, horizontal scale-out, consumer-error, and cleanup scenarios with:
 
 - one runner;
 - two sender service instances;
@@ -8,6 +8,7 @@ Integration suite for `QsMessaging`. It runs message, event, request-response, h
 - QsMessaging events for service heartbeats and sender commands;
 - QsMessaging messages for sender results;
 - QsMessaging request-response calls for the workload itself;
+- scheduled message and event checks;
 - cleanup checks against transport administration APIs.
 
 The runner console shows `WAIT`, `PROGRESS`, `PASS`, `FAIL`, and `SKIP` states. Scenario failures are written to `logs/integration-test-v2-*.log`. When `run.ps1` is used, stdout and stderr from background agents are also written to `logs`.

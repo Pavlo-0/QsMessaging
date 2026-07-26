@@ -143,6 +143,36 @@ namespace QsMessagingUnitTests.AzureServiceBus
         }
 
         [TestMethod]
+        public async Task SendMessageAsync_WhenDelayIsConfigured_SchedulesMessage()
+        {
+            var mockClient = new Mock<ServiceBusClient>();
+            var mockSender = new Mock<ServiceBusSender>();
+            ServiceBusMessage? sentMessage = null;
+
+            _mockConnectionService
+                .Setup(x => x.GetOrCreateConnectionAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(mockClient.Object);
+            mockClient
+                .Setup(x => x.CreateSender("topic"))
+                .Returns(mockSender.Object);
+            mockSender
+                .Setup(x => x.SendMessageAsync(It.IsAny<ServiceBusMessage>(), It.IsAny<CancellationToken>()))
+                .Callback<ServiceBusMessage, CancellationToken>((message, _) => sentMessage = message)
+                .Returns(Task.CompletedTask);
+
+            var lowerBound = DateTimeOffset.UtcNow.AddMilliseconds(900);
+            await _sender.SendMessageAsync(new TestMessage { Name = "scheduled" }, new QsMessagingSendOptions
+            {
+                Delay = TimeSpan.FromSeconds(1)
+            });
+            var upperBound = DateTimeOffset.UtcNow.AddMilliseconds(1_500);
+
+            Assert.IsNotNull(sentMessage);
+            Assert.IsTrue(sentMessage.ScheduledEnqueueTime >= lowerBound);
+            Assert.IsTrue(sentMessage.ScheduledEnqueueTime <= upperBound);
+        }
+
+        [TestMethod]
         public async Task SendMessageAsync_UsesConfiguredJsonSerializerOptionsAndMetadata()
         {
             var mockClient = new Mock<ServiceBusClient>();

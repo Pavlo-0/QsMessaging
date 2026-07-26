@@ -295,6 +295,22 @@ Then, use it to send a message:
 await qsMessaging.SendMessageAsync(new RegularMessageContract { MyTextMessage = "My message." });
 ```
 
+### Scheduled / Postponed Delivery
+
+Messages and events can be postponed with `QsMessagingSendOptions.Delay`:
+
+```csharp
+var sendOptions = new QsMessagingSendOptions
+{
+    Delay = TimeSpan.FromSeconds(30)
+};
+
+await qsMessaging.SendMessageAsync(new RegularMessageContract { MyTextMessage = "later" }, sendOptions);
+await qsMessaging.SendEventAsync(new RegularEventContract(), sendOptions);
+```
+
+RabbitMQ uses an internal `Qs:delay:*` queue with TTL and dead-letter routing to the normal exchange. Azure Service Bus uses the broker scheduled enqueue time. Request/response calls are not delayable because the caller is actively waiting for a reply. Delayed events are delivered only to subscribers that are available when the transport releases the event.
+
 ### Handling Messages
 
 To handle the message, create a handler:
@@ -334,6 +350,7 @@ If you need alerting or custom logging after handler retries are exhausted, impl
 
 - **Queue/exchange naming**: RabbitMQ uses names like `Qs:{FullTypeName}:ex` for exchanges and `Qs:{FullTypeName}:permanent` for durable queues. Azure Service Bus uses `Qs-Queue-{FullTypeName}` and `Qs-Topic-{FullTypeName}`. Long names are hashed.
 - **Send retry**: ordinary message sends retry only after the transport reports a missing/unroutable receiver. There is no per-message pre-check of queue or subscription existence.
+- **Scheduled delivery**: pass `QsMessagingSendOptions.Delay` to postpone messages or events. RabbitMQ uses TTL/dead-letter delay queues; Azure Service Bus uses scheduled enqueue time. Request/response calls are not delayable.
 - **Handler retry / failed messages**: handlers are retried with `HandlerResilience`; after attempts are exhausted, `FailedMessageHandling` can call error handlers, send a wrapper to the transport error queue (`:Error` for RabbitMQ, `-Error` for Azure Service Bus), or both.
 - **Azure Service Bus TTL**: normal `SendMessageAsync` messages use a 14 day TTL. Events use a 60 second TTL.
 - **Multiple instances of one consumer**: for `IQsMessageHandler<T>`, instances compete on one shared queue, so one message is processed by one instance. For `IQsEventHandler<T>`, each instance gets its own temporary queue/subscription, so every instance receives the event.
@@ -410,7 +427,7 @@ public class MyService
 
     public async Task<MyResponseContract> SendRequestAsync(MyRequestContract request)
     {
-        var response = await _qsMessaging.SendRequestResponseAsync<MyRequestContract, MyResponseContract>(request);
+        var response = await _qsMessaging.RequestResponse<MyRequestContract, MyResponseContract>(request);
         return response;
     }
 }
@@ -423,7 +440,7 @@ To handle requests, implement the `IQsRequestResponseHandler<TRequest, TResponse
 ```csharp
 public class MyRequestHandler : IQsRequestResponseHandler<MyRequestContract, MyResponseContract>
 {
-    public Task<MyResponseContract> Handle(MyRequestContract request)
+    public Task<MyResponseContract> Consumer(MyRequestContract request)
     {
         // Process the request and create a response
         return Task.FromResult(new MyResponseContract { ResponseMessage = "Response to: " + request.RequestMessage });

@@ -12,6 +12,7 @@ using Polly;
 using Polly.Retry;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Exceptions;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -31,12 +32,17 @@ namespace QsMessaging.RabbitMq
     {
         public async Task SendMessageAsync<TMessage>(TMessage model) where TMessage : class
         {
+            await SendMessageAsync(model, null);
+        }
+
+        public async Task SendMessageAsync<TMessage>(TMessage model, QsMessagingSendOptions? options) where TMessage : class
+        {
             logger.LogInformation("Sending message");
             logger.LogDebug("{Type}", typeof(TMessage).FullName);
 
             var props = new BasicProperties();
             props.DeliveryMode = DeliveryModes.Persistent;
-            await Send(model, typeof(TMessage), props, MessageTypeEnum.Message);
+            await Send(model, typeof(TMessage), props, MessageTypeEnum.Message, sendOptions: options);
         }
 
         /// <summary>
@@ -62,13 +68,18 @@ namespace QsMessaging.RabbitMq
 
         public async Task SendEventAsync<TEvent>(TEvent model) where TEvent : class
         {
+            await SendEventAsync(model, null);
+        }
+
+        public async Task SendEventAsync<TEvent>(TEvent model, QsMessagingSendOptions? options) where TEvent : class
+        {
             logger.LogInformation("Sending event");
             logger.LogDebug("{Type}", typeof(TEvent).FullName);
 
             var props = new BasicProperties();
             props.DeliveryMode = DeliveryModes.Transient;
 
-            await Send(model, typeof(TEvent), props, MessageTypeEnum.Event);
+            await Send(model, typeof(TEvent), props, MessageTypeEnum.Event, sendOptions: options);
         }
 
         public async Task<TResponse> SendRequest<TRequest, TResponse>(TRequest model, CancellationToken cancellationToken = default)
@@ -135,7 +146,8 @@ namespace QsMessaging.RabbitMq
             BasicProperties props,
             MessageTypeEnum messageType,
             bool isLiveTime = false,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            QsMessagingSendOptions? sendOptions = null)
         {
             if (model == null)
                 throw new ArgumentNullException(nameof(model), "You can not send NULL data. You model is null");
@@ -155,7 +167,7 @@ namespace QsMessaging.RabbitMq
                 cancellationToken);
 
 
-            var published = await PublishAsync(channel, exchangeName, props, body, type, messageType, !isLiveTime, cancellationToken);
+            var published = await PublishAsync(channel, exchangeName, props, body, type, messageType, !isLiveTime, sendOptions, cancellationToken);
             if (!published)
             {
                 return;
@@ -185,7 +197,7 @@ namespace QsMessaging.RabbitMq
             var connection = await connectionService.GetOrCreateConnectionAsync(cancellationToken);
             var channel = await channelService.GetOrCreateChannelAsync(channelPurpose, cancellationToken);
 
-            var published = await PublishAsync(channel, exchangeName, props, body, type, messageType, false, cancellationToken);
+            var published = await PublishAsync(channel, exchangeName, props, body, type, messageType, false, null, cancellationToken);
             if (!published)
             {
                 return;
@@ -203,11 +215,12 @@ namespace QsMessaging.RabbitMq
             Type type,
             MessageTypeEnum messageType,
             bool swallowMissingReceiver,
+            QsMessagingSendOptions? sendOptions,
             CancellationToken cancellationToken)
         {
             if (!swallowMissingReceiver)
             {
-                await PublishRawAsync(channel, exchangeName, props, body, messageType, cancellationToken);
+                await PublishRawAsync(channel, exchangeName, props, body, messageType, sendOptions, cancellationToken);
                 return true;
             }
 
@@ -217,7 +230,7 @@ namespace QsMessaging.RabbitMq
             {
                 if (resilience.MaxRetryAttempts == 0)
                 {
-                    await PublishRawAsync(channel, exchangeName, props, body, messageType, cancellationToken);
+                    await PublishRawAsync(channel, exchangeName, props, body, messageType, sendOptions, cancellationToken);
                 }
                 else
                 {
@@ -236,7 +249,7 @@ namespace QsMessaging.RabbitMq
                         .Build();
 
                     await retryPipeline.ExecuteAsync(
-                        async token => await PublishRawAsync(channel, exchangeName, props, body, messageType, token),
+                        async token => await PublishRawAsync(channel, exchangeName, props, body, messageType, sendOptions, token),
                         cancellationToken);
                 }
 
@@ -271,8 +284,15 @@ namespace QsMessaging.RabbitMq
             BasicProperties props,
             ReadOnlyMemory<byte> body,
             MessageTypeEnum messageType,
+            QsMessagingSendOptions? sendOptions,
             CancellationToken cancellationToken)
         {
+            if (sendOptions?.HasDelay == true)
+            {
+                await PublishDelayedRawAsync(channel, exchangeName, props, body, sendOptions, cancellationToken);
+                return;
+            }
+
             await RqChannelExecutor.ExecuteAsync(
                 channel,
                 async token => await channel.BasicPublishAsync(
@@ -283,6 +303,95 @@ namespace QsMessaging.RabbitMq
                         basicProperties: props,
                         cancellationToken: token),
                 cancellationToken);
+        }
+
+        private static async ValueTask PublishDelayedRawAsync(
+            IChannel channel,
+            string targetExchangeName,
+            BasicProperties props,
+            ReadOnlyMemory<byte> body,
+            QsMessagingSendOptions sendOptions,
+            CancellationToken cancellationToken)
+        {
+            var delayMilliseconds = GetRabbitMqDelayMilliseconds(sendOptions.Delay!.Value);
+            var delayQueueName = GetDelayQueueName(targetExchangeName, delayMilliseconds);
+            var arguments = new Dictionary<string, object?>
+            {
+                ["x-message-ttl"] = delayMilliseconds,
+                ["x-dead-letter-exchange"] = targetExchangeName,
+                ["x-dead-letter-routing-key"] = string.Empty
+            };
+
+            var expiresMilliseconds = GetDelayQueueExpiresMilliseconds(delayMilliseconds);
+            if (expiresMilliseconds is not null)
+            {
+                arguments["x-expires"] = expiresMilliseconds.Value;
+            }
+
+            await RqChannelExecutor.ExecuteAsync(
+                channel,
+                async token =>
+                {
+                    await channel.QueueDeclareAsync(
+                        queue: delayQueueName,
+                        durable: true,
+                        exclusive: false,
+                        autoDelete: false,
+                        arguments: arguments,
+                        cancellationToken: token);
+
+                    await channel.BasicPublishAsync(
+                        exchange: string.Empty,
+                        routingKey: delayQueueName,
+                        mandatory: true,
+                        body: body,
+                        basicProperties: props,
+                        cancellationToken: token);
+                },
+                cancellationToken);
+        }
+
+        private static int GetRabbitMqDelayMilliseconds(TimeSpan delay)
+        {
+            if (delay < TimeSpan.Zero)
+            {
+                throw new ArgumentOutOfRangeException(nameof(delay), "Delay can not be negative.");
+            }
+
+            var milliseconds = (long)Math.Ceiling(delay.TotalMilliseconds);
+            if (milliseconds == 0)
+            {
+                return 1;
+            }
+
+            if (milliseconds > int.MaxValue)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(delay),
+                    delay,
+                    $"RabbitMQ delay can not exceed {TimeSpan.FromMilliseconds(int.MaxValue)}.");
+            }
+
+            return (int)milliseconds;
+        }
+
+        private static int? GetDelayQueueExpiresMilliseconds(int delayMilliseconds)
+        {
+            const int CleanupGraceMilliseconds = 60_000;
+
+            if (delayMilliseconds > int.MaxValue - CleanupGraceMilliseconds)
+            {
+                return null;
+            }
+
+            return delayMilliseconds + CleanupGraceMilliseconds;
+        }
+
+        private static string GetDelayQueueName(string targetExchangeName, int delayMilliseconds)
+        {
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(targetExchangeName)))
+                .ToLowerInvariant()[..16];
+            return $"Qs:delay:{hash}:{delayMilliseconds}";
         }
     }
 }

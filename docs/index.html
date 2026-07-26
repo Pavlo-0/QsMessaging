@@ -180,7 +180,7 @@
 
 builder.Services.AddQsMessaging(options =&gt;
 {
-    options.Transport = QsMessagingTransport.RabbitMQ;
+    options.Transport = QsMessagingTransport.RabbitMq;
     options.HandlerResilience.MaxRetryAttempts = 1;
     options.HandlerResilience.Delay = TimeSpan.FromSeconds(1);
     options.Resilience.MaxRetryAttempts = 3;
@@ -223,7 +223,7 @@ await host.UseQsMessaging();</code></pre>
                     <div class="snippet">
 <pre><code>builder.Services.AddQsMessaging(options =&gt;
 {
-    options.Transport = QsMessagingTransport.RabbitMQ;
+    options.Transport = QsMessagingTransport.RabbitMq;
 });
 
 await host.UseQsMessaging();</code></pre>
@@ -252,6 +252,10 @@ await host.UseQsMessaging();</code></pre>
                     <article class="feature-card">
                         <h3>Request and reply</h3>
                         <p>Send typed requests and await typed responses without hand-building correlation plumbing.</p>
+                    </article>
+                    <article class="feature-card">
+                        <h3>Scheduled delivery</h3>
+                        <p>Postpone messages or events with transport-level delay options.</p>
                     </article>
                 </div>
             </section>
@@ -300,6 +304,7 @@ await host.UseQsMessaging();</code></pre>
                         <li>Handlers are registered as transient services.</li>
                         <li>Message sends are not preceded by queue or subscription existence checks.</li>
                         <li>Missing or unroutable receiver send failures use Polly retry settings before a warning is logged.</li>
+                        <li>Scheduled delivery uses RabbitMQ TTL/dead-letter delay queues or Azure Service Bus scheduled enqueue time.</li>
                         <li>User handlers are retried with <code>HandlerResilience</code> before consumer error handlers are called.</li>
                         <li>Azure Service Bus normal messages use a 14 day TTL; events use a 60 second TTL.</li>
                         <li>There is no built-in dead-letter orchestration yet.</li>

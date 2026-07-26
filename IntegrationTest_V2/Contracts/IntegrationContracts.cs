@@ -82,6 +82,12 @@ public sealed record TestConsumerErrorMessage(
     string ScenarioName,
     int Sequence);
 
+public sealed record ScheduledTestMessage(
+    Guid RunId,
+    string ScenarioName,
+    int Sequence,
+    DateTimeOffset EarliestDeliveryUtc);
+
 public sealed record TestEvent(
     Guid RunId,
     string ScenarioName,
@@ -104,6 +110,13 @@ public sealed record TestEvent50Paused(
     Guid RunId,
     string ScenarioName,
     int Sequence,
+    string? TargetReceiverId = null);
+
+public sealed record ScheduledTestEvent(
+    Guid RunId,
+    string ScenarioName,
+    int Sequence,
+    DateTimeOffset EarliestDeliveryUtc,
     string? TargetReceiverId = null);
 
 public sealed record HandlerObservationMessage(

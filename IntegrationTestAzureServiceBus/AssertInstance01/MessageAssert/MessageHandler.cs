@@ -12,7 +12,23 @@ namespace AssertInstance01.MessageAssert
                 CollectionTestResults.PassTest(TestScenariousEnum.OneMessage);
             }
 
+            if (contractModel.MyMessageCount == -10)
+            {
+                CompleteScheduledScenario(contractModel.EarliestDeliveryUtc, TestScenariousEnum.ScheduledMessage);
+            }
+
             return Task.CompletedTask;
+        }
+
+        private static void CompleteScheduledScenario(DateTimeOffset? earliestDeliveryUtc, TestScenariousEnum scenario)
+        {
+            if (earliestDeliveryUtc is not null && DateTimeOffset.UtcNow >= earliestDeliveryUtc.Value.AddMilliseconds(-250))
+            {
+                CollectionTestResults.PassTest(scenario);
+                return;
+            }
+
+            CollectionTestResults.FailTest(scenario);
         }
     }
 }

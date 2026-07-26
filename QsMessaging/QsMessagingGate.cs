@@ -8,12 +8,18 @@ namespace QsMessaging
     {
         public async Task SendMessageAsync<TMessage>(TMessage model) where TMessage : class
         {
+            await SendMessageAsync(model, null);
+        }
+
+        public async Task SendMessageAsync<TMessage>(TMessage model, QsMessagingSendOptions? options) where TMessage : class
+        {
             ValidationType<TMessage>();
             ValidationModel(model);
+            ValidateOptions(options);
 
             try
             {
-                await sender.SendMessageAsync(model);
+                await sender.SendMessageAsync(model, options);
             }
             catch (OperationCanceledException oce)
             {
@@ -23,12 +29,18 @@ namespace QsMessaging
 
         public async Task SendEventAsync<TEvent>(TEvent model) where TEvent : class
         {
+            await SendEventAsync(model, null);
+        }
+
+        public async Task SendEventAsync<TEvent>(TEvent model, QsMessagingSendOptions? options) where TEvent : class
+        {
             ValidationType<TEvent>();
             ValidationModel(model);
+            ValidateOptions(options);
 
             try
             {
-                await sender.SendEventAsync(model);
+                await sender.SendEventAsync(model, options);
             }
             catch (OperationCanceledException oce)
             {
@@ -56,6 +68,14 @@ namespace QsMessaging
                 throw;
             }
 
+        }
+
+        private void ValidateOptions(QsMessagingSendOptions? options)
+        {
+            if (options?.Delay < TimeSpan.Zero)
+            {
+                throw new ArgumentOutOfRangeException(nameof(options), "Delay can not be negative.");
+            }
         }
 
         private void ValidationModel<TModel>(TModel model, string field = "Model")

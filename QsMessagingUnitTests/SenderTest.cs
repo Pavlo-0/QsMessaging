@@ -149,6 +149,74 @@ namespace QsMessaging.Tests
         }
 
         [TestMethod]
+        public async Task SendMessageAsync_WhenDelayIsConfigured_PublishesToRabbitDelayQueue()
+        {
+            var model = new RequestModel { Name = "Delayed" };
+            var connection = new Mock<IConnection>();
+            var channel = new Mock<IChannel>();
+            var exchangeName = "TestExchange";
+            string? delayQueueName = null;
+
+            _mockConnectionService.Setup(x => x.GetOrCreateConnectionAsync(CancellationToken.None))
+                .ReturnsAsync(connection.Object);
+            _mockChannelService.Setup(x => x.GetOrCreateChannelAsync(RqChannelPurpose.MessagePublish, CancellationToken.None))
+                .ReturnsAsync(channel.Object);
+            _mockExchangeService.Setup(x => x.GetOrCreateExchangeAsync(channel.Object, typeof(RequestModel), RqExchangePurpose.Permanent, CancellationToken.None))
+                .ReturnsAsync(exchangeName);
+            channel
+                .Setup(c => c.QueueDeclareAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<IDictionary<string, object?>?>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<CancellationToken>()))
+                .Callback<string, bool, bool, bool, IDictionary<string, object?>?, bool, bool, CancellationToken>((queue, _, _, _, _, _, _, _) => delayQueueName = queue)
+                .ReturnsAsync(() => new QueueDeclareOk(delayQueueName ?? "delay", 0, 0));
+
+            await _sender.SendMessageAsync(model, new QsMessagingSendOptions
+            {
+                Delay = TimeSpan.FromSeconds(2)
+            });
+
+            Assert.IsNotNull(delayQueueName);
+            Assert.IsTrue(delayQueueName.StartsWith("Qs:delay:", StringComparison.Ordinal));
+            channel.Verify(c => c.QueueDeclareAsync(
+                It.Is<string>(queue => queue == delayQueueName),
+                true,
+                false,
+                false,
+                It.Is<IDictionary<string, object?>?>(arguments =>
+                    arguments != null
+                    && Equals(arguments["x-message-ttl"], 2000)
+                    && Equals(arguments["x-dead-letter-exchange"], exchangeName)
+                    && Equals(arguments["x-dead-letter-routing-key"], string.Empty)
+                    && Equals(arguments["x-expires"], 62_000)),
+                It.IsAny<bool>(),
+                It.IsAny<bool>(),
+                It.IsAny<CancellationToken>()),
+                Times.Once);
+            channel.Verify(x => x.BasicPublishAsync(
+                string.Empty,
+                delayQueueName,
+                true,
+                It.Is<BasicProperties>(props => props.DeliveryMode == DeliveryModes.Persistent),
+                It.IsAny<ReadOnlyMemory<byte>>(),
+                It.IsAny<CancellationToken>()),
+                Times.Once);
+            channel.Verify(x => x.BasicPublishAsync(
+                exchangeName,
+                string.Empty,
+                It.IsAny<bool>(),
+                It.IsAny<BasicProperties>(),
+                It.IsAny<ReadOnlyMemory<byte>>(),
+                It.IsAny<CancellationToken>()),
+                Times.Never);
+        }
+
+        [TestMethod]
         public async Task SendMessageAsync_WhenCalledConcurrentlyOnSameChannel_SerializesPublish()
         {
             var connection = new Mock<IConnection>();

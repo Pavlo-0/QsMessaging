@@ -22,6 +22,7 @@ public sealed class IntegrationSuiteWorker(
     ILogger<IntegrationSuiteWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan ServiceHeartbeatMaxAge = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan ScheduledDeliveryDelay = TimeSpan.FromSeconds(1);
     private readonly TimeSpan _scenarioTimeout = TimeSpan.FromSeconds(options.ScenarioTimeoutSeconds);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -48,8 +49,10 @@ public sealed class IntegrationSuiteWorker(
             await RunScenarioAsync(scenarioNames[12], "Sending 20 concurrent requests from sender-01", RunSingleSenderConcurrentAsync, stoppingToken);
             await RunScenarioAsync(scenarioNames[13], "Sending 60 requests concurrently from two sender instances", RunTwoSenderScaleOutAsync, stoppingToken);
             await RunScenarioAsync(scenarioNames[14], "Combining 20 runner requests with 40 requests from two sender instances", RunMixedAsync, stoppingToken);
-            await RunScenarioAsync(scenarioNames[15], "Deleting QsMessaging-managed transport entities and leaving direct entities", RunCleanUpTransportationAsync, stoppingToken);
-            await RunScenarioAsync(scenarioNames[16], "Deleting all Qs-prefixed transport entities", RunFullCleanUpTransportationAsync, stoppingToken);
+            await RunScenarioAsync(scenarioNames[15], "Sending one scheduled durable message", RunScheduledMessageAsync, stoppingToken);
+            await RunScenarioAsync(scenarioNames[16], "Sending one scheduled targeted live event", RunScheduledEventAsync, stoppingToken);
+            await RunScenarioAsync(scenarioNames[17], "Deleting QsMessaging-managed transport entities and leaving direct entities", RunCleanUpTransportationAsync, stoppingToken);
+            await RunScenarioAsync(scenarioNames[18], "Deleting all Qs-prefixed transport entities", RunFullCleanUpTransportationAsync, stoppingToken);
         }
         else
         {
@@ -320,6 +323,49 @@ public sealed class IntegrationSuiteWorker(
         ValidateSenders(observations, ServiceIds.Runner, ServiceIds.Sender01, ServiceIds.Sender02);
         ValidateReceivers(observations);
         return "Runner and both senders received valid responses from both receivers";
+    }
+
+    private async Task<string> RunScheduledMessageAsync(CancellationToken cancellationToken)
+    {
+        var scenarioName = state.AllScenarioNames[15];
+        var runId = PrepareObservationRun();
+        await messaging.SendMessageAsync(
+            new ScheduledTestMessage(
+                runId,
+                scenarioName,
+                0,
+                DateTimeOffset.UtcNow.Add(ScheduledDeliveryDelay)),
+            new QsMessagingSendOptions
+            {
+                Delay = ScheduledDeliveryDelay
+            });
+
+        var observations = await observationInbox.WaitForCountAsync(runId, 1, _scenarioTimeout, cancellationToken);
+        ValidateExactSequences(observations, "message-scheduled", 1);
+        observationInbox.CompleteRun(runId);
+        return "Scheduled durable message was consumed after the delay";
+    }
+
+    private async Task<string> RunScheduledEventAsync(CancellationToken cancellationToken)
+    {
+        var scenarioName = state.AllScenarioNames[16];
+        var runId = PrepareObservationRun();
+        await messaging.SendEventAsync(
+            new ScheduledTestEvent(
+                runId,
+                scenarioName,
+                0,
+                DateTimeOffset.UtcNow.Add(ScheduledDeliveryDelay),
+                ServiceIds.Receiver01),
+            new QsMessagingSendOptions
+            {
+                Delay = ScheduledDeliveryDelay
+            });
+
+        var observations = await observationInbox.WaitForCountAsync(runId, 1, _scenarioTimeout, cancellationToken);
+        ValidateExactSequences(observations, "event-scheduled", 1);
+        observationInbox.CompleteRun(runId);
+        return "Scheduled live event was consumed by receiver-01 after the delay";
     }
 
     private async Task<string> RunCleanUpTransportationAsync(CancellationToken cancellationToken)

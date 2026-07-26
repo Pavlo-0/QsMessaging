@@ -29,9 +29,14 @@ namespace QsMessaging.AzureServiceBus
 
         public async Task SendMessageAsync<TMessage>(TMessage model) where TMessage : class
         {
+            await SendMessageAsync(model, null);
+        }
+
+        public async Task SendMessageAsync<TMessage>(TMessage model, QsMessagingSendOptions? options) where TMessage : class
+        {
             var messageType = typeof(TMessage);
             var topicName = await topicService.GetOrCreateTopicAsync(messageType);
-            var message = CreateMessage(model, messageType, MessageTypeEnum.Message);
+            var message = CreateMessage(model, messageType, MessageTypeEnum.Message, sendOptions: options);
             if (await SendToEntityAsync(
                     topicName,
                     message,
@@ -44,11 +49,16 @@ namespace QsMessaging.AzureServiceBus
 
         public async Task SendEventAsync<TEvent>(TEvent model) where TEvent : class
         {
+            await SendEventAsync(model, null);
+        }
+
+        public async Task SendEventAsync<TEvent>(TEvent model, QsMessagingSendOptions? options) where TEvent : class
+        {
             var eventType = typeof(TEvent);
             var topicName = await topicService.GetOrCreateTopicAsync(eventType);
             await SendToEntityRawWithRecoveryAsync(
                 topicName,
-                CreateMessage(model, eventType, MessageTypeEnum.Event),
+                CreateMessage(model, eventType, MessageTypeEnum.Event, sendOptions: options),
                 token => RecreateTopicAsync(topicName, eventType, token));
             logger.LogInformation("Event has been published to Azure Service Bus topic {TopicName}", topicName);
         }
@@ -230,7 +240,13 @@ namespace QsMessaging.AzureServiceBus
             senders.TryRemove(queueOrTopicName, out _);
         }
 
-        private ServiceBusMessage CreateMessage(object model, Type contractType, MessageTypeEnum messageType, string? correlationId = null, string? replyTo = null)
+        private ServiceBusMessage CreateMessage(
+            object model,
+            Type contractType,
+            MessageTypeEnum messageType,
+            string? correlationId = null,
+            string? replyTo = null,
+            QsMessagingSendOptions? sendOptions = null)
         {
             var message = new ServiceBusMessage(BinaryData.FromString(JsonSerializer.Serialize(
                 model,
@@ -242,6 +258,11 @@ namespace QsMessaging.AzureServiceBus
                 CorrelationId = correlationId,
                 ReplyTo = replyTo
             };
+
+            if (sendOptions?.HasDelay == true)
+            {
+                message.ScheduledEnqueueTime = DateTimeOffset.UtcNow.Add(sendOptions.Delay!.Value);
+            }
 
             message.ApplicationProperties[SerializationMetadata.ContractVersionHeader] = SerializationMetadata.GetContractVersion(configuration);
             message.ApplicationProperties[SerializationMetadata.ContractTypeHeader] = contractType.FullName;

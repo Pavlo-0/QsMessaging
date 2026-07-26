@@ -42,6 +42,8 @@ public sealed class SuiteState
         "Ordinary request-response: sender-01 concurrent",
         "Scale-out request-response: 2 senders -> 2 receivers",
         "Mixed request-response: runner + 2 senders -> 2 receivers",
+        "Scheduled message: runner -> receiver",
+        "Scheduled event: runner -> receiver-01",
         "Cleanup: CleanUpTransportation",
         "Cleanup: FullCleanUpTransportation"
     ];

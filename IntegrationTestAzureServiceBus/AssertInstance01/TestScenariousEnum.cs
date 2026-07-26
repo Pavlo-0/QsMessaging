@@ -3,7 +3,9 @@
     internal enum TestScenariousEnum
     {
         OneMessage,
+        ScheduledMessage,
         OneEvent,
+        ScheduledEvent,
         Event50,
         Event100,
         Event50Paused,

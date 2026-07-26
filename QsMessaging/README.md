@@ -97,6 +97,22 @@ Send resilience settings are shared by both transports under `options.Resilience
 - Azure Service Bus retries only when send throws `ServiceBusException` with `MessagingEntityNotFound`. A send to an existing topic with no subscriptions is usually accepted by Azure Service Bus, so that case cannot be detected after send without a management check.
 - Azure Service Bus normal `SendMessageAsync` messages use a 14 day TTL. Events use a 60 second TTL.
 
+## Scheduled / Postponed Delivery
+
+Pass `QsMessagingSendOptions.Delay` to postpone messages or events:
+
+```csharp
+var delayed = new QsMessagingSendOptions
+{
+    Delay = TimeSpan.FromSeconds(30)
+};
+
+await qsMessaging.SendMessageAsync(new MyMessage(), delayed);
+await qsMessaging.SendEventAsync(new MyEvent(), delayed);
+```
+
+RabbitMQ uses an internal `Qs:delay:*` queue with TTL and dead-letter routing back to the normal exchange. Azure Service Bus uses broker scheduled enqueue time. Request/response calls are not delayable because the caller is actively waiting for a reply.
+
 ## Handler Resilience
 
 When a user handler throws, QsMessaging retries that handler before calling `IQsMessagingConsumerErrorHandler`.

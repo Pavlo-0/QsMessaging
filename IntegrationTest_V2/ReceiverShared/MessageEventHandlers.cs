@@ -170,6 +170,38 @@ public sealed class TestConsumerErrorException(
     public int Sequence { get; } = sequence;
 }
 
+public sealed class ScheduledTestMessageHandler(HandlerObservationPublisher publisher)
+    : IQsMessageHandler<ScheduledTestMessage>
+{
+    public Task Consumer(ScheduledTestMessage message)
+    {
+        return publisher.PublishAsync(
+            message.RunId,
+            message.ScenarioName,
+            "message-scheduled",
+            message.Sequence,
+            isSuccess: ScheduledDeliveryAssertions.IsOnTime(message.EarliestDeliveryUtc),
+            details: $"earliest={message.EarliestDeliveryUtc:O}; actual={DateTimeOffset.UtcNow:O}");
+    }
+}
+
+public sealed class ScheduledTestEventHandler(HandlerObservationPublisher publisher)
+    : IQsEventHandler<ScheduledTestEvent>
+{
+    public Task Consumer(ScheduledTestEvent message)
+    {
+        return publisher.IsTarget(message.TargetReceiverId)
+            ? publisher.PublishAsync(
+                message.RunId,
+                message.ScenarioName,
+                "event-scheduled",
+                message.Sequence,
+                isSuccess: ScheduledDeliveryAssertions.IsOnTime(message.EarliestDeliveryUtc),
+                details: $"earliest={message.EarliestDeliveryUtc:O}; actual={DateTimeOffset.UtcNow:O}")
+            : Task.CompletedTask;
+    }
+}
+
 public sealed class HandlerObservationPublisher(
     ServiceIdentity identity,
     IQsMessaging messaging)
@@ -208,5 +240,13 @@ public sealed class HandlerObservationPublisher(
             sequence,
             isSuccess,
             details));
+    }
+}
+
+file static class ScheduledDeliveryAssertions
+{
+    public static bool IsOnTime(DateTimeOffset earliestDeliveryUtc)
+    {
+        return DateTimeOffset.UtcNow >= earliestDeliveryUtc.AddMilliseconds(-250);
     }
 }

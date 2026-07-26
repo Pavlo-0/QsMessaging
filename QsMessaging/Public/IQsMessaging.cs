@@ -15,6 +15,14 @@
         Task SendMessageAsync<TMessage>(TMessage Model) where TMessage : class;
 
         /// <summary>
+        /// Send a message to another service with optional send parameters.
+        /// </summary>
+        /// <typeparam name="TMessage">The type of the message.</typeparam>
+        /// <typeparam name="Model">The type of the message to send.</typeparam>
+        /// <param name="options">Optional send parameters, including delayed delivery.</param>
+        Task SendMessageAsync<TMessage>(TMessage Model, QsMessagingSendOptions? options) where TMessage : class;
+
+        /// <summary>
         /// Send a message to another service. 
         /// On the receiving side, you must implement a handler that consumes the exact same message (by type). 
         /// If the message cannot be delivered immediately, it will be discarded.
@@ -24,6 +32,14 @@
         /// <typeparam name="Model">The type of the message to send. Must be a class or record, but cannot be <see cref="string"/> or <see cref="object"/>.</typeparam>
         /// <exception cref="NotSupportedException">Thrown if <typeparamref name="TEvent"/> is <see cref="string"/> or <see cref="object"/>.</exception>
         Task SendEventAsync<TEvent>(TEvent Model) where TEvent : class;
+
+        /// <summary>
+        /// Send an event to another service with optional send parameters.
+        /// </summary>
+        /// <typeparam name="TEvent">The type of the event.</typeparam>
+        /// <typeparam name="Model">The type of the event to send.</typeparam>
+        /// <param name="options">Optional send parameters, including delayed delivery.</param>
+        Task SendEventAsync<TEvent>(TEvent Model, QsMessagingSendOptions? options) where TEvent : class;
 
         /// <summary>
         /// Send a request to another service and wait for the response
@@ -43,5 +59,6 @@
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="request"/> is null.</exception>
         /// <returns></returns>
         Task<TResponse> RequestResponse<TRequest, TResponse>(TRequest request, CancellationToken cancellationToken = default) where TRequest : class where TResponse : class;
+
     }
 }
