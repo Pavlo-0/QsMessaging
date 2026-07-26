@@ -165,7 +165,7 @@ namespace QsMessaging.Public
 
                     services.AddSingleton<IRqConnectionService, RbConnectionService>();
                     services.AddTransient<ISubscriber, RqSubscriber>();
-                    services.AddTransient<IQsMessagingConnectionManager, RqConnectionManager>();
+                    services.AddSingleton<IQsMessagingConnectionManager, RqConnectionManager>();
                     services.AddTransient<IQsMessagingTransportCleaner, RqTransportCleaner>();
                     services.AddTransient<IQsMessagingTransportFullCleaner, RqTransportFullCleaner>();
 
@@ -175,7 +175,7 @@ namespace QsMessaging.Public
 
 
                     services.AddTransient<IRqExchangeService, RqExchangeService>();
-                    services.AddTransient<IRqChannelService, RqChannelService>();
+                    services.AddSingleton<IRqChannelService, RqChannelService>();
                     services.AddTransient<IRqQueueService, RqQueueService>();
                     services.AddTransient<IRqConsumerService, RqConsumerService>();
                     services.AddTransient<IFailedMessageQueuePublisher, RqFailedMessageQueuePublisher>();
